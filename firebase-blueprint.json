@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Profil pemilik akun SaaS Karsa (terisolasi privat per pengguna).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SlugMapping": {
+      "title": "SlugMapping",
+      "description": "Pemetaan unik slug publik undangan ke ID dokumen undangan.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "invitationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "invitationId", "ownerId", "createdAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Dokumen utama undangan online yang dapat dipublikasikan dan dipilih temanya.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 80, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "eventType": { "type": "string", "enum": ["wedding", "birthday", "general"] },
+        "themeId": { "type": "string", "enum": ["monograph", "gallery", "botanical", "atelier", "nocturne", "archway", "solstice", "velin"] },
+        "accentColor": { "type": "string", "enum": ["forest", "bronze", "lapis"] },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 180 },
+        "primaryNames": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "secondaryNames": { "type": "string", "maxLength": 240 },
+        "eventDateIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 100 },
+        "quote": { "type": "string", "maxLength": 400 },
+        "quoteSource": { "type": "string", "maxLength": 100 },
+        "story": { "type": "string", "maxLength": 1500 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "secondaryImage": { "type": "string", "maxLength": 500 },
+        "sessions": { "type": "array", "description": "Maksimal 6 sesi acara." },
+        "giftAccounts": { "type": "array", "description": "Maksimal 4 rekening amplop digital." },
+        "whatsappTemplate": { "type": "string", "maxLength": 1000 },
+        "allowRsvp": { "type": "boolean" },
+        "allowGuestbook": { "type": "boolean" },
+        "musicEnabled": { "type": "boolean" },
+        "musicTrack": { "type": "string", "enum": ["senandung_pagi", "malam_hangat", "ruang_teduh", "senja_abadi", "irama_janji", "custom"] },
+        "musicUrl": { "type": "string", "maxLength": 500 },
+        "musicFileName": { "type": "string", "maxLength": 150 },
+        "galleryTitle": { "type": "string", "maxLength": 80 },
+        "gallerySubtitle": { "type": "string", "maxLength": 140 },
+        "galleryLayout": { "type": "string", "enum": ["editorial", "grid", "carousel"] },
+        "galleryImages": { "type": "array", "description": "Maksimal 12 foto galeri." },
+        "sectionsConfig": { "type": "array", "description": "Urutan, label, dan status aktif bagian/halaman undangan." },
+        "rsvpConfirmedCount": { "type": "number" },
+        "rsvpDeclinedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "slug", "eventType", "themeId", "accentColor", "status",
+        "title", "subtitle", "primaryNames", "secondaryNames", "eventDateIso",
+        "city", "quote", "quoteSource", "story", "coverImage", "secondaryImage",
+        "sessions", "giftAccounts", "whatsappTemplate", "allowRsvp", "allowGuestbook",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Daftar tamu privat milik penyelenggara untuk personalisasi tautan undangan.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "group": { "type": "string", "maxLength": 60 },
+        "quota": { "type": "number" },
+        "sent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "group", "quota", "sent", "createdAt", "updatedAt"]
+    },
+    "RsvpEntry": {
+      "title": "RsvpEntry",
+      "description": "Konfirmasi kehadiran dan ucapan buku tamu yang masuk dari tautan publik.",
+      "type": "object",
+      "properties": {
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "attendance": { "type": "string", "enum": ["hadir", "tidak_hadir"] },
+        "guestCount": { "type": "number" },
+        "message": { "type": "string", "maxLength": 500 },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guestName", "attendance", "guestCount", "message", "approved", "createdAt"]
+    },
+    "AudioChunk": {
+      "title": "AudioChunk",
+      "description": "Potongan biner audio latar undangan (cadangan cloud ketika Firebase Storage belum aktif).",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "total": { "type": "number" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "mimeType": { "type": "string", "minLength": 5, "maxLength": 60, "pattern": "^audio/.*" },
+        "data": { "type": "string", "description": "Binary bytes payload maksimal 750 KB per dokumen." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["index", "total", "version", "mimeType", "data", "createdAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Foto galeri terkompresi (bytes WebP/JPEG) untuk pemuatan cepat lintas perangkat.",
+      "type": "object",
+      "properties": {
+        "mimeType": { "type": "string", "minLength": 5, "maxLength": 60, "pattern": "^image/.*" },
+        "data": { "type": "string", "description": "Binary image bytes maksimal 700 KB." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mimeType", "data", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Profil privat pemilik akun SaaS Karsa."
+    },
+    "/slugs/{slug}": {
+      "schema": { "$ref": "#/entities/SlugMapping" },
+      "description": "Pemetaan slug publik unik ke ID dokumen undangan."
+    },
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Dokumen undangan yang dapat diedit pemilik dan dilihat publik saat berstatus published."
+    },
+    "/invitations/{invitationId}/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Daftar tamu privat milik penyelenggara acara."
+    },
+    "/invitations/{invitationId}/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RsvpEntry" },
+      "description": "Catatan RSVP dan ucapan buku tamu."
+    },
+    "/invitations/{invitationId}/audio/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "Potongan file musik latar undangan untuk pemutaran lintas perangkat."
+    },
+    "/invitations/{invitationId}/media/{photoId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "Foto galeri undangan yang diunggah manual oleh pemilik acara."
+    }
+  }
+}

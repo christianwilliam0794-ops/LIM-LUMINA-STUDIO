@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 80 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isInvitationOwner(invitationId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
+        get(/databases/$(database)/documents/invitations/$(invitationId)).data.ownerId == request.auth.uid;
+    }
+
+    function isInvitationPublished(invitationId) {
+      return exists(/databases/$(database)/documents/invitations/$(invitationId)) &&
+        get(/databases/$(database)/documents/invitations/$(invitationId)).data.status == 'published';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'businessName', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSlugMapping(data, slugId) {
+      return data.keys().hasAll(['slug', 'invitationId', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['slug', 'invitationId', 'ownerId', 'createdAt']) &&
+        data.slug == slugId && isValidSlug(data.slug) &&
+        isValidId(data.invitationId) &&
+        data.ownerId is string && data.ownerId == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slug', 'eventType', 'themeId', 'accentColor', 'status',
+          'title', 'subtitle', 'primaryNames', 'secondaryNames', 'eventDateIso',
+          'city', 'quote', 'quoteSource', 'story', 'coverImage', 'secondaryImage',
+          'sessions', 'giftAccounts', 'whatsappTemplate', 'allowRsvp', 'allowGuestbook',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'slug', 'eventType', 'themeId', 'accentColor', 'status',
+          'title', 'subtitle', 'primaryNames', 'secondaryNames', 'eventDateIso',
+          'city', 'quote', 'quoteSource', 'story', 'coverImage', 'secondaryImage',
+          'sessions', 'giftAccounts', 'whatsappTemplate', 'allowRsvp', 'allowGuestbook',
+          'musicEnabled', 'musicTrack', 'musicUrl', 'musicFileName',
+          'galleryTitle', 'gallerySubtitle', 'galleryLayout', 'galleryImages', 'sectionsConfig',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        isValidSlug(data.slug) &&
+        data.eventType in ['wedding', 'birthday', 'general'] &&
+        data.themeId in ['monograph', 'gallery', 'botanical', 'atelier', 'nocturne', 'archway', 'solstice', 'velin'] &&
+        data.accentColor in ['forest', 'bronze', 'lapis'] &&
+        data.status in ['draft', 'published'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() <= 180 &&
+        data.primaryNames is string && data.primaryNames.size() >= 1 && data.primaryNames.size() <= 120 &&
+        data.secondaryNames is string && data.secondaryNames.size() <= 240 &&
+        data.eventDateIso is string && data.eventDateIso.size() >= 10 && data.eventDateIso.size() <= 40 &&
+        data.city is string && data.city.size() <= 100 &&
+        data.quote is string && data.quote.size() <= 400 &&
+        data.quoteSource is string && data.quoteSource.size() <= 100 &&
+        data.story is string && data.story.size() <= 1500 &&
+        data.coverImage is string && data.coverImage.size() <= 500 &&
+        data.secondaryImage is string && data.secondaryImage.size() <= 500 &&
+        data.sessions is list && data.sessions.size() <= 6 &&
+        (data.sessions.size() == 0 || data.sessions[0] is map) &&
+        data.giftAccounts is list && data.giftAccounts.size() <= 4 &&
+        (data.giftAccounts.size() == 0 || data.giftAccounts[0] is map) &&
+        data.whatsappTemplate is string && data.whatsappTemplate.size() <= 1000 &&
+        data.allowRsvp is bool &&
+        data.allowGuestbook is bool &&
+        (!('musicEnabled' in data) || data.musicEnabled is bool) &&
+        (!('musicTrack' in data) || data.musicTrack in ['senandung_pagi', 'malam_hangat', 'ruang_teduh', 'senja_abadi', 'irama_janji', 'custom']) &&
+        (!('musicUrl' in data) || (data.musicUrl is string && data.musicUrl.size() <= 500)) &&
+        (!('musicFileName' in data) || (data.musicFileName is string && data.musicFileName.size() <= 150)) &&
+        (!('galleryTitle' in data) || (data.galleryTitle is string && data.galleryTitle.size() <= 80)) &&
+        (!('gallerySubtitle' in data) || (data.gallerySubtitle is string && data.gallerySubtitle.size() <= 140)) &&
+        (!('galleryLayout' in data) || data.galleryLayout in ['editorial', 'grid', 'carousel']) &&
+        (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 12 && (data.galleryImages.size() == 0 || data.galleryImages[0] is map))) &&
+        (!('sectionsConfig' in data) || (data.sectionsConfig is list && data.sectionsConfig.size() <= 10 && (data.sectionsConfig.size() == 0 || data.sectionsConfig[0] is map))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuest(data) {
+      return data.keys().hasAll(['name', 'phone', 'group', 'quota', 'sent', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'phone', 'group', 'quota', 'sent', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        data.group is string && data.group.size() <= 60 &&
+        data.quota is int && data.quota >= 1 && data.quota <= 10 &&
+        data.sent is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRsvp(data) {
+      return data.keys().hasAll(['guestName', 'attendance', 'guestCount', 'message', 'approved', 'createdAt']) &&
+        data.keys().hasOnly(['guestName', 'attendance', 'guestCount', 'message', 'approved', 'createdAt']) &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100 &&
+        data.attendance in ['hadir', 'tidak_hadir'] &&
+        data.guestCount is int && data.guestCount >= 1 && data.guestCount <= 5 &&
+        data.message is string && data.message.size() <= 500 &&
+        data.approved is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAudioChunk(data) {
+      return data.keys().hasAll(['index', 'total', 'version', 'mimeType', 'data', 'createdAt']) &&
+        data.keys().hasOnly(['index', 'total', 'version', 'mimeType', 'data', 'createdAt']) &&
+        data.index is int && data.index >= 0 && data.index <= 12 &&
+        data.total is int && data.total >= 1 && data.total <= 12 &&
+        data.index < data.total &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 40 &&
+        data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 60 &&
+        data.mimeType.matches('^audio/.*') &&
+        data.data is bytes && data.data.size() >= 1 && data.data.size() <= 750000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMediaItem(data) {
+      return data.keys().hasAll(['mimeType', 'data', 'createdAt']) &&
+        data.keys().hasOnly(['mimeType', 'data', 'createdAt']) &&
+        data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 60 &&
+        data.mimeType.matches('^image/.*') &&
+        data.data is bytes && data.data.size() >= 1 && data.data.size() <= 700000 &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Users (PII Isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId &&
+        isValidUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'businessName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 5. Public Slug Index (Unique slug reservation)
+    match /slugs/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+      allow create: if isValidSlug(slug) && isVerifiedUser() &&
+        isValidSlugMapping(incoming(), slug) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)) &&
+        getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidSlug(slug) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. Invitations
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(invitationId) && isVerifiedUser() &&
+        isValidInvitation(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(invitationId) && isVerifiedUser() &&
+        isValidInvitation(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'eventType', 'themeId', 'accentColor', 'status',
+          'title', 'subtitle', 'primaryNames', 'secondaryNames', 'eventDateIso',
+          'city', 'quote', 'quoteSource', 'story', 'coverImage', 'secondaryImage',
+          'sessions', 'giftAccounts', 'whatsappTemplate', 'allowRsvp', 'allowGuestbook',
+          'musicEnabled', 'musicTrack', 'musicUrl', 'musicFileName',
+          'galleryTitle', 'gallerySubtitle', 'galleryLayout', 'galleryImages', 'sectionsConfig',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(invitationId) && isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // 7. Guests subcollection (Strictly private to invitation owner)
+      match /guests/{guestId} {
+        allow get: if isValidId(invitationId) && isValidId(guestId) && isInvitationOwner(invitationId);
+        allow list: if isValidId(invitationId) && isInvitationOwner(invitationId);
+        allow create: if isValidId(invitationId) && isValidId(guestId) && isVerifiedUser() &&
+          isValidGuest(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isInvitationOwner(invitationId);
+        allow update: if isValidId(invitationId) && isValidId(guestId) && isVerifiedUser() &&
+          isValidGuest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'group', 'quota', 'sent', 'updatedAt']) &&
+          isInvitationOwner(invitationId);
+        allow delete: if isValidId(invitationId) && isValidId(guestId) && isInvitationOwner(invitationId);
+      }
+
+      // 8. RSVPs & Guestbook subcollection
+      match /rsvps/{rsvpId} {
+        allow get: if isValidId(invitationId) && isValidId(rsvpId) && (
+          isInvitationOwner(invitationId) ||
+          (isInvitationPublished(invitationId) && existing().approved == true)
+        );
+        allow list: if isValidId(invitationId) && (
+          isInvitationOwner(invitationId) ||
+          (isInvitationPublished(invitationId) && existing().approved == true)
+        );
+        // Guests may submit RSVP/wishes publicly only on published invitations
+        allow create: if isValidId(invitationId) && isValidId(rsvpId) &&
+          isValidRsvp(incoming()) &&
+          incoming().approved == true &&
+          incoming().createdAt == request.time &&
+          isInvitationPublished(invitationId);
+        allow update: if isValidId(invitationId) && isValidId(rsvpId) && isVerifiedUser() &&
+          isValidRsvp(incoming()) &&
+          incoming().guestName == existing().guestName &&
+          incoming().attendance == existing().attendance &&
+          incoming().guestCount == existing().guestCount &&
+          incoming().message == existing().message &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['approved']) &&
+          isInvitationOwner(invitationId);
+        allow delete: if isValidId(invitationId) && isValidId(rsvpId) && isInvitationOwner(invitationId);
+      }
+
+      // 9. Cloud Audio Chunks subcollection (used when Firebase Storage bucket is inactive)
+      match /audio/{chunkId} {
+        allow get: if isValidId(invitationId) && isValidId(chunkId) && (
+          isInvitationOwner(invitationId) ||
+          isInvitationPublished(invitationId)
+        );
+        allow list: if isValidId(invitationId) && (
+          isInvitationOwner(invitationId) ||
+          isInvitationPublished(invitationId)
+        );
+        allow create: if isValidId(invitationId) && isValidId(chunkId) && isVerifiedUser() &&
+          isValidAudioChunk(incoming()) &&
+          incoming().createdAt == request.time &&
+          isInvitationOwner(invitationId);
+        allow update: if isValidId(invitationId) && isValidId(chunkId) && isVerifiedUser() &&
+          isValidAudioChunk(incoming()) &&
+          incoming().createdAt == request.time &&
+          isInvitationOwner(invitationId);
+        allow delete: if isValidId(invitationId) && isValidId(chunkId) && isVerifiedUser() &&
+          isInvitationOwner(invitationId);
+      }
+
+      // 10. Compressed Gallery Photos subcollection
+      match /media/{photoId} {
+        allow get: if isValidId(invitationId) && isValidId(photoId) && (
+          isInvitationOwner(invitationId) ||
+          isInvitationPublished(invitationId)
+        );
+        allow list: if isValidId(invitationId) && (
+          isInvitationOwner(invitationId) ||
+          isInvitationPublished(invitationId)
+        );
+        allow create: if isValidId(invitationId) && isValidId(photoId) && isVerifiedUser() &&
+          isValidMediaItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          isInvitationOwner(invitationId);
+        allow update: if isValidId(invitationId) && isValidId(photoId) && isVerifiedUser() &&
+          isValidMediaItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          isInvitationOwner(invitationId);
+        allow delete: if isValidId(invitationId) && isValidId(photoId) && isVerifiedUser() &&
+          isInvitationOwner(invitationId);
+      }
+    }
+  }
+}
